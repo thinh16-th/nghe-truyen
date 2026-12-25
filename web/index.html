@@ -178,6 +178,10 @@
     .item .n { width: 1.5rem; flex: none; text-align: end; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
     .item .t { flex: 1; min-width: 0; text-align: start; overflow-wrap: anywhere; cursor: pointer; }
     .item .d { flex: none; color: var(--muted-foreground); font-weight: 400; font-variant-numeric: tabular-nums; }
+    #segs .item.off { cursor: default; color: var(--muted-foreground); opacity: 0.6; }
+    #segs .item.off:hover { background: transparent; color: var(--muted-foreground); }
+    #segs .grp { display: flex; justify-content: space-between; padding: 0.625rem 0.5rem 0.25rem; font-size: 0.75rem; color: var(--muted-foreground);
+                 font-variant-numeric: tabular-nums; position: sticky; top: 0; background: var(--card); z-index: 1; }
     #marks .d { color: var(--mark); font-weight: 600; cursor: pointer; }
     #marks input { flex: 1; min-width: 0; font-size: 0.875rem; }
     #marks input:not(:hover, :focus) { border-color: transparent; background: transparent; }
@@ -304,7 +308,8 @@ function audioEngine(story) {
   a.onended = () => { if (idx < parts.length - 1) load(idx + 1, 0, true); };
   return {
     duration: total,
-    chapters: parts.map((p, i) => ({ title: p.title || 'Phần ' + (i + 1), start: starts[i], end: starts[i] + p.duration, text: p.text, textUrl: p.text_file ? base + p.text_file : null })),
+    outline: story.outline || null,
+    chapters: parts.map((p, i) => ({ n: p.n || parseInt(p.file, 10) || i + 1, title: p.title || 'Phần ' + (i + 1), start: starts[i], end: starts[i] + p.duration, text: p.text, textUrl: p.text_file ? base + p.text_file : null })),
     time: () => idx < 0 ? 0 : starts[idx] + (a.currentTime || 0),
     seek(x, play) {
       x = Math.max(0, Math.min(x, total - 0.2));
@@ -447,14 +452,38 @@ function buildSegs() {
 }
 $('#split').onchange = () => { const n = clampSplit($('#split').value); $('#split').value = n; if (!eng) return; LS.set('nt_split_' + cur.id, n); buildSegs(); };
 
+/* Danh sách đoạn. Chia theo chương: số = số chương thật, chương chưa có audio hiện mờ,
+   truyện dài gom nhóm 10 chương. Chia đều: số thứ tự + mốc bắt đầu. */
+const chapName = (title, n) => { const m = /^(?:chương|chuong|hồi|phần)\s+(\d+)\s*[:.\-–—]?\s*(.*)$/i.exec(title || ''); return m && +m[1] === n ? (m[2] || 'Chương ' + n) : (title || 'Chương ' + n); };
+function segRows() {
+  const row = (i, n, title, d) => `
+    <div class="item" data-i="${i}"><span class="n">${n}</span><button type="button" class="t">${esc(title)}</button>
+    <span class="d">${d}</span></div>`;
+  if (segs !== eng?.chapters) return segs.map((s, i) => row(i, i + 1, s.title, fmt(s.start))).join('');
+  const outline = eng.outline?.length >= segs.length ? eng.outline : null;
+  if (!outline) return segs.map((s, i) => row(i, s.n, chapName(s.title, s.n), fmt(s.end - s.start))).join('');
+  const at = new Map(segs.map((s, i) => [s.n, i])), G = outline.length > 20 ? 10 : 0;
+  let html = '';
+  outline.forEach((title, k) => {
+    const n = k + 1, i = at.get(n);
+    if (G && k % G === 0) {
+      const last = Math.min(k + G, outline.length);
+      let have = 0; for (let j = n; j <= last; j++) if (at.has(j)) have++;
+      html += `<div class="grp"><span>Chương ${n}–${last}</span><span>${have}/${last - k}</span></div>`;
+    }
+    html += i === undefined
+      ? `<div class="item off" title="Chưa có audio"><span class="n">${n}</span><span class="t">${esc(chapName(title, n))}</span><span class="d">chưa có</span></div>`
+      : row(i, n, chapName(title, n), fmt(segs[i].end - segs[i].start));
+  });
+  return html;
+}
+
 function render() {
   const D = eng?.duration || 1;
   $('#bar').innerHTML = segs.map((s, i) => `<div class="seg" data-i="${i}" style="flex:${(s.end - s.start).toFixed(2)}" title="${esc(s.title)}"></div>`).join('')
     + '<div class="fill" id="fill"></div>'
     + marks.map(m => `<div class="tick" style="left:${(m.t / D * 100).toFixed(2)}%"></div>`).join('');
-  $('#segs').innerHTML = segs.map((s, i) => `
-    <div class="item" data-i="${i}"><span class="n">${i + 1}</span><button type="button" class="t">${esc(s.title)}</button>
-    <span class="d">${fmt(s.start)} · ${fmt(s.end - s.start)}</span></div>`).join('');
+  $('#segs').innerHTML = segRows();
   $('#marks').innerHTML = marks.map((m, i) => `
     <div class="item" data-i="${i}"><button type="button" class="d" title="Nghe từ đây">${fmt(m.t)}</button>
     <input class="input" type="text" value="${esc(m.note)}" placeholder="Ghi chú" aria-label="Ghi chú">
@@ -473,6 +502,8 @@ function tick() {
   if (i !== activeSeg && i >= 0) {
     activeSeg = i;
     document.querySelectorAll('#segs .item, #bar .seg').forEach(el => el.classList.toggle('on', +el.dataset.i === i));
+    const row = $('#segs .item.on'), box = $('#segs');
+    if (row && box) { const a = row.getBoundingClientRect(), b = box.getBoundingClientRect(); if (a.top < b.top || a.bottom > b.bottom) box.scrollTop += a.top - b.top - b.height / 3; }
   }
   const ch = eng.chapters.find(c => t >= c.start && t < c.end);
   if (ch && ch !== activeChap) {
@@ -504,7 +535,7 @@ $('#next').onclick = () => jumpSeg(1);
 $('#markBtn').onclick = addMark;
 $('#rate').onchange = ev => { rate = +ev.target.value; LS.set('nt_rate', rate); eng?.rate(rate); };
 $('#bar').onclick = ev => { const r = $('#bar').getBoundingClientRect(); eng?.seek((ev.clientX - r.left) / r.width * eng.duration); };
-$('#segs').onclick = ev => { const el = ev.target.closest('.item'); if (el && eng) eng.seek(segs[+el.dataset.i].start, true); };
+$('#segs').onclick = ev => { const el = ev.target.closest('.item[data-i]'); if (el && eng) eng.seek(segs[+el.dataset.i].start, true); };
 $('#marks').onclick = ev => {
   const el = ev.target.closest('.item'); if (!el) return;
   const i = +el.dataset.i;
