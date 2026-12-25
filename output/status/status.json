@@ -1,0 +1,39 @@
+{
+ "updated_at": "2026-12-25 14:29",
+ "pipeline_running": false,
+ "started_at": "",
+ "totals": {
+  "stories": 1,
+  "done": 1,
+  "segments_done": 4,
+  "segments_total": 4,
+  "hours": 0.0,
+  "size_mb": 0.9
+ },
+ "stories": [
+  {
+   "name": "chiec_den_long",
+   "title": "Chiếc đèn lồng của bà",
+   "source": "chiec_den_long.txt",
+   "priority": 9,
+   "state": "XONG",
+   "running": "",
+   "segments_done": 4,
+   "segments_total": 4,
+   "segments_wanted": 4,
+   "failed": [],
+   "hours": 0.04,
+   "size_mb": 0.9,
+   "built_at": "2026-12-25 09:40",
+   "voice": "vi-VN-HoaiMyNeural",
+   "check": {
+    "verdict": "SACH",
+    "errors": 0,
+    "warnings": 0,
+    "chars": 1804,
+    "checked_at": "2026-12-25 11:39"
+   },
+   "note": "Truyen mau tu viet"
+  }
+ ]
+}

@@ -1,0 +1,35 @@
+{
+ "id": "chiec_den_long",
+ "title": "Chiếc đèn lồng của bà",
+ "source": "chiec_den_long.txt",
+ "voice": "vi-VN-HoaiMyNeural",
+ "built_at": "2026-12-25 09:40",
+ "duration": 142.01,
+ "missing": [],
+ "segments": [
+  {
+   "title": "Phiên chợ cuối năm",
+   "text": "Chiều hai mươi tám Tết, bé Na theo bà ra chợ huyện. Chợ đông đến mức con bé phải nắm chặt vạt áo bà mới không lạc. Hàng hoa, hàng bánh, hàng câu đối đỏ rực cả một góc đường.\n\nBà không mua gì nhiều. Bà chỉ dừng rất lâu trước một sạp nhỏ bán khung tre và giấy dó. Ông chủ sạp nhận ra bà ngay, cười móm mém: \"Năm nay bà lại làm đèn à?\" Bà gật đầu, chọn mấy nan tre thẳng nhất rồi gói vào tờ báo cũ.",
+   "file": "01.mp3",
+   "duration": 31.13
+  },
+  {
+   "title": "Đêm làm đèn",
+   "text": "Tối hôm đó, điện trong xóm chập chờn. Bà thắp một ngọn nến, trải giấy ra chiếu và bắt đầu vót tre. Na ngồi bên cạnh, hai tay chống cằm.\n\n\"Bà ơi, sao mình không mua đèn điện cho nhanh?\"\n\nBà không trả lời ngay. Bà uốn một nan tre thành vòng tròn, buộc lại bằng sợi chỉ đỏ. \"Đèn mua thì sáng, nhưng nó không nhớ ai cả. Đèn mình làm thì nhớ bàn tay mình.\"\n\nNa không hiểu lắm, nhưng vẫn lấy hồ dán giúp bà từng mảnh giấy. Đến gần nửa đêm, chiếc đèn lồng hình quả bưởi đã thành hình, hơi méo một bên vì chỗ đó là Na dán.",
+   "file": "02.mp3",
+   "duration": 40.2
+  },
+  {
+   "title": "Con đường tối",
+   "text": "Đêm giao thừa, cả xóm mất điện thật. Ngoài ngõ tối như mực. Bố của Na đi làm xa, hẹn sẽ về kịp trước mười hai giờ, nhưng con đường đất từ bến xe vào xóm có đến ba ngã rẽ giống hệt nhau.\n\nBà thắp nến trong chiếc đèn lồng rồi đưa cho Na. \"Con treo nó lên cây khế đầu ngõ đi.\"\n\nNa kiễng chân treo đèn lên cành thấp nhất. Ánh sáng vàng ấm hắt ra, in bóng những nan tre lên mặt đường. Chỗ dán méo của Na làm thành một vệt sáng lệch, trông như một mũi tên chỉ vào nhà.",
+   "file": "03.mp3",
+   "duration": 34.08
+  },
+  {
+   "title": "Người về",
+   "text": "Gần nửa đêm, có tiếng bước chân ngoài ngõ. Bố của Na hiện ra, vai đeo ba lô, tay xách túi quà. Ông đứng nhìn chiếc đèn một lúc lâu rồi mới bước vào.\n\n\"Bố suýt rẽ nhầm ở ngã ba thứ hai,\" ông kể. \"May mà thấy cái đèn méo này. Chỉ nhà mình mới có đèn méo như thế.\"\n\nBà cười, rót cho ông chén trà nóng. Na thì đỏ mặt, nhưng trong lòng vui lắm. Nó nhìn lên cây khế. Chiếc đèn vẫn đung đưa, và lần đầu tiên nó hiểu vì sao bà bảo đèn mình làm thì biết nhớ.",
+   "file": "04.mp3",
+   "duration": 36.6
+  }
+ ]
+}

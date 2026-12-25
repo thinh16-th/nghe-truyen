@@ -1,0 +1,362 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Trạng thái tạo audio - Nghe truyện</title>
+
+  <!-- 1. basecoat: component CSS + token shadcn (:root / html.dark). Pin version. -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/basecoat-css@1.0.2/dist/basecoat.cdn.min.css" />
+
+  <!-- 2. Tailwind Play CDN v4: utility class cho layout (grid, gap, p-*, md:*). -->
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+  <style type="text/tailwindcss">
+    /* dark: theo class html.dark (giong basecoat), khong theo prefers-color-scheme */
+    @custom-variant dark (&:where(.dark, .dark *));
+    /* Map token basecoat -> utility Tailwind: bg-card, text-muted-foreground, border-border ... */
+    @theme {
+      --color-background: var(--background);
+      --color-foreground: var(--foreground);
+      --color-card: var(--card);
+      --color-card-foreground: var(--card-foreground);
+      --color-popover: var(--popover);
+      --color-popover-foreground: var(--popover-foreground);
+      --color-primary: var(--primary);
+      --color-primary-foreground: var(--primary-foreground);
+      --color-secondary: var(--secondary);
+      --color-secondary-foreground: var(--secondary-foreground);
+      --color-muted: var(--muted);
+      --color-muted-foreground: var(--muted-foreground);
+      --color-accent: var(--accent);
+      --color-accent-foreground: var(--accent-foreground);
+      --color-destructive: var(--destructive);
+      --color-border: var(--border);
+      --color-input: var(--input);
+      --color-ring: var(--ring);
+      --color-chart-1: var(--chart-1);
+      --color-chart-2: var(--chart-2);
+      --color-chart-3: var(--chart-3);
+      --color-chart-4: var(--chart-4);
+      --color-chart-5: var(--chart-5);
+      --color-sidebar: var(--sidebar);
+      --color-sidebar-foreground: var(--sidebar-foreground);
+      --color-sidebar-border: var(--sidebar-border);
+      --radius-sm: calc(var(--radius) - 4px);
+      --radius-md: calc(var(--radius) - 2px);
+      --radius-lg: var(--radius);
+      --radius-xl: calc(var(--radius) + 4px);
+    }
+  </style>
+
+  <!-- 3. House tokens: ghi de token basecoat. Chart palette lay tu skill dataviz (da validate CVD). -->
+  <style>
+    :root {
+      --chart-1: #2a78d6; /* blue    */
+      --chart-2: #eb6834; /* orange  */
+      --chart-3: #1baf7a; /* aqua    */
+      --chart-4: #eda100; /* yellow  */
+      --chart-5: #e87ba4; /* magenta */
+      --status-good: #0ca30c;
+      --status-warning: #fab219;
+      --status-serious: #ec835a;
+      --status-critical: #d03b3b;
+      /* Motion token (references/motion.md): khong phat minh curve/duration khac */
+      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+      --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+      --dur-fast: 120ms;
+      --dur-base: 200ms;
+      --dur-slow: 260ms;
+      /* Thang z-index co ten: khong dung 999/9999 */
+      --z-dropdown: 20;
+      --z-sticky: 30;
+      --z-overlay: 40;
+      --z-dialog: 50;
+      --z-toast: 60;
+      --z-tooltip: 70;
+    }
+    html.dark {
+      --chart-1: #3987e5;
+      --chart-2: #d95926;
+      --chart-3: #199e70;
+      --chart-4: #c98500;
+      --chart-5: #d55181;
+    }
+    /* Be mat trinh duyet theo token (craft-floor.md muc 2): dau hieu re nhat cho thay trang duoc "lam" chu khong "lap" */
+    ::selection { background: color-mix(in oklab, var(--primary) 25%, transparent); }
+    :root { caret-color: var(--primary); accent-color: var(--primary); scrollbar-color: color-mix(in oklab, var(--foreground) 25%, transparent) transparent; }
+    :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+    h1, h2, h3 { text-wrap: balance; }
+    td, th, .tabulator, .kpi, [data-num] { font-variant-numeric: tabular-nums; }
+    input, select, textarea { font-size: max(1rem, 0.875em); } /* iOS Safari zoom input < 16px */
+    @media (prefers-reduced-motion: reduce) {
+      /* Giam va lam nhe, khong tat het: giu fade ngan de nguoi dung van biet cai gi vua doi */
+      *, ::before, ::after { transition-duration: 150ms !important; animation-duration: 150ms !important; animation-iteration-count: 1 !important; }
+      .xyz-in, .xyz-out, [xyz] { --xyz-translate-y: 0; --xyz-translate-x: 0; --xyz-scale: 1; }
+      html { scroll-behavior: auto !important; }
+    }
+    /* Vua moi man hinh (references/viewport-fit.md): dialog khong bao gio cao hon cua so, than cuon trong */
+    .dialog > * { width: min(var(--dlg-w, 40rem), calc(100vw - 2rem)); max-width: none; max-height: calc(100dvh - 2rem); }
+    .dialog > * > header, .dialog > * > footer { flex: none; }
+    .dialog > * > section { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+    /* Che do Huong dan (references/text-budget.md): chu huong dan an mac dinh, nut "Huong dan" / phim ? bat html.help */
+    html:not(.help) [data-help] { display: none !important; }
+    html.help [data-help] { font-size: 0.8125rem; line-height: 1.5; color: var(--muted-foreground); background: var(--muted); border-radius: calc(var(--radius) - 2px); padding: 0.375rem 0.625rem; }
+  </style>
+
+  <!-- 3b. CSS cua trang -->
+  <style>
+    /* Token rieng: giong web/index.html (accent dat nung) */
+    :root { --primary: #a94c25; --primary-foreground: #fffaf5; --ring: #a94c25; }
+    html.dark { --primary: #e08a5b; --primary-foreground: #26140a; --ring: #e08a5b; }
+
+    .wrap { container-type: inline-size; max-width: 88rem; margin: 0 auto; padding: 1rem 1.5rem 2rem; }
+    .stack { display: flex; flex-direction: column; gap: 1rem; }
+    .muted { color: var(--muted-foreground); font-size: 0.875rem; }
+
+    .top { display: flex; align-items: center; gap: 0.5rem; }
+    .top h1 { flex: 1; min-width: 0; font-size: 1.5rem; line-height: 1.3; font-weight: 600; }
+
+    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 0.75rem; }
+    .kpi .v { font-size: 1.5rem; line-height: 1.3; font-weight: 600; white-space: nowrap; }
+    .kpi .v small { font-size: 0.875rem; font-weight: 400; color: var(--muted-foreground); }
+
+    /* Badge trang thai: nen nhat theo --status-*, chu giu --foreground de du tuong phan ca 2 nen */
+    .badge[data-tone] { color: var(--foreground); background: color-mix(in oklab, var(--tone) 18%, var(--card)); border-color: color-mix(in oklab, var(--tone) 55%, var(--card)); }
+    .badge[data-tone="good"] { --tone: var(--status-good); }
+    .badge[data-tone="run"] { --tone: var(--primary); }
+    .badge[data-tone="warning"] { --tone: var(--status-warning); }
+    .badge[data-tone="serious"] { --tone: var(--status-serious); }
+    .badge[data-tone="critical"] { --tone: var(--status-critical); }
+
+    #list th, #list td { white-space: nowrap; vertical-align: middle; }
+    #list .num { text-align: end; }
+    .story { width: clamp(11rem, 26cqi, 28rem); }
+    .story > * { display: block; overflow: hidden; text-overflow: ellipsis; }
+    .story .name { font-weight: 600; }
+    .story a:hover { color: var(--primary); text-decoration: underline; text-underline-offset: 3px; }
+    .story a:focus-visible { outline-offset: -2px; border-radius: 4px; }
+    .story .src { font-size: 0.8125rem; color: var(--muted-foreground); }
+    .prog { display: flex; align-items: center; gap: 0.625rem; }
+    .prog .progress { width: clamp(5rem, 14cqi, 12rem); flex: none; }
+    .running { font-size: 0.8125rem; color: var(--muted-foreground); }
+    code { font-family: ui-monospace, Consolas, monospace; font-size: 0.8125rem; overflow-wrap: anywhere; }
+  </style>
+
+  <!-- 4. Theme init TRUOC khi paint de khong flash. -->
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem("theme");
+        if (t === "dark" || (!t && matchMedia("(prefers-color-scheme: dark)").matches)) document.documentElement.classList.add("dark");
+        if (localStorage.getItem("help") === "1") document.documentElement.classList.add("help");
+      } catch (e) {}
+    })();
+  </script>
+
+</head>
+<body class="bg-background text-foreground antialiased">
+<main class="wrap"><div class="stack">
+  <div class="top">
+    <h1>Trạng thái tạo audio</h1>
+    <a class="btn" data-variant="outline" data-size="sm" href="index.html">Trang nghe</a>
+    <button type="button" class="btn" data-variant="outline" data-size="sm" id="reload">Nạp lại</button>
+    <button type="button" class="btn" data-variant="ghost" data-size="sm" id="btn-help" aria-pressed="false" aria-keyshortcuts="?" onclick="ui.toggleHelp()">Hướng dẫn</button>
+    <button type="button" class="btn" data-variant="ghost" data-size="icon-sm" title="Đổi nền sáng/tối" aria-label="Đổi nền sáng/tối" onclick="ui.toggleTheme()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 18a6 6 0 0 0 0-12v12z"/></svg></button>
+  </div>
+
+  <p data-help>Thêm truyện: thêm một dòng vào <code>input/queue.csv</code> theo cột <code>name,source,voice,segments,priority,enabled,note</code>. <code>name</code> chỉ gồm a-z, 0-9, _; <code>source</code> là link mục lục hoặc tên file; <code>priority</code> nhỏ chạy trước; <code>enabled</code> = 0 là tắt.</p>
+  <p data-help>Chạy hàng đợi: <code>python scripts/run_pipeline.py</code>. Chỉ tính lại trạng thái: <code>python scripts/run_pipeline.py --status-only</code>. Trang tự nạp lại mỗi 30 giây.</p>
+
+  <div class="alert" data-variant="destructive" role="alert" id="error" hidden>
+    <h2>Không nạp được trạng thái</h2>
+    <section id="error-text"></section>
+  </div>
+
+  <div class="kpis" id="kpis" aria-busy="true">
+    <div class="card" data-size="sm"><header><div class="skeleton h-5 w-20"></div><div class="skeleton h-8 w-24"></div></header></div>
+    <div class="card" data-size="sm"><header><div class="skeleton h-5 w-20"></div><div class="skeleton h-8 w-24"></div></header></div>
+    <div class="card" data-size="sm"><header><div class="skeleton h-5 w-20"></div><div class="skeleton h-8 w-24"></div></header></div>
+    <div class="card" data-size="sm"><header><div class="skeleton h-5 w-20"></div><div class="skeleton h-8 w-24"></div></header></div>
+    <div class="card" data-size="sm"><header><div class="skeleton h-5 w-20"></div><div class="skeleton h-8 w-24"></div></header></div>
+  </div>
+
+  <div class="card" data-size="sm" id="list" aria-busy="true"><section>
+    <div class="flex flex-col gap-2" id="list-skeleton">
+      <div class="skeleton h-9 w-full"></div><div class="skeleton h-12 w-full"></div><div class="skeleton h-12 w-full"></div><div class="skeleton h-12 w-full"></div>
+    </div>
+    <div class="table-container" id="list-table" hidden>
+      <table class="table">
+        <thead><tr>
+          <th scope="col">Truyện</th><th scope="col">Trạng thái</th><th scope="col">Chương có audio</th>
+          <th scope="col" class="num">Giờ</th><th scope="col" class="num">Dung lượng</th>
+          <th scope="col">Kiểm text</th><th scope="col" class="num">Chương lỗi</th><th scope="col">Tạo gần nhất</th>
+        </tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <div class="empty" id="list-empty" hidden><header><h3 id="empty-title"></h3><p id="empty-text"></p></header></div>
+  </section></div>
+</div></main>
+
+<script>
+// Theme + che do Huong dan (giong web/index.html)
+const ui = {
+  toggleTheme() {
+    const dark = document.documentElement.classList.toggle("dark");
+    try { localStorage.setItem("theme", dark ? "dark" : "light"); } catch (e) {}
+  },
+  toggleHelp(force) {
+    const on = document.documentElement.classList.toggle("help", force);
+    try { localStorage.setItem("help", on ? "1" : "0"); } catch (e) {}
+    document.getElementById("btn-help").setAttribute("aria-pressed", String(on));
+  },
+};
+ui.toggleHelp(document.documentElement.classList.contains("help"));
+document.addEventListener("keydown", (e) => {
+  if (e.key === "?" && !e.target.closest("input, textarea, select, [contenteditable]")) ui.toggleHelp();
+});
+</script>
+
+<script>
+const STATUS_URL = '../output/status/status.json';
+const REFRESH_MS = 30000;
+const $ = s => document.querySelector(s);
+
+/* Mọi dữ liệu từ file vào DOM qua textContent / thuộc tính, không qua innerHTML */
+function el(tag, attrs = {}, ...kids) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) if (v != null && v !== '') n.setAttribute(k, v);
+  n.append(...kids.filter(k => k != null && k !== ''));
+  return n;
+}
+const num = v => Number(v) || 0;
+const fmtNum = (v, d = 0) => new Intl.NumberFormat('vi-VN', { maximumFractionDigits: d }).format(num(v));
+const fmtHours = h => fmtNum(h, num(h) < 10 ? 2 : 1);
+const fmtSize = mb => num(mb) >= 1000 ? fmtNum(num(mb) / 1000, 2) + ' GB' : fmtNum(mb, 1) + ' MB';
+/* "2026-12-25 11:39" -> "25/12 11:39"; dạng khác thì giữ nguyên */
+const fmtTime = s => String(s || '').replace(/^\d{4}-(\d\d)-(\d\d)[ T](\d\d:\d\d).*$/, '$2/$1 $3') || '-';
+const badge = (text, tone, title) => el('span', { class: 'badge', 'data-variant': 'outline', 'data-tone': tone, title }, text);
+
+const STATES = {
+  XONG: ['Xong', 'good'], DANG_CHAY: ['Đang chạy', 'run'], CHO: ['Chờ'], CHO_LAY_TEXT: ['Chờ lấy text', 'warning'],
+  TEXT_LOI: ['Text lỗi', 'critical'], CO_CHUONG_LOI: ['Có chương lỗi', 'serious'], TAT: ['Tắt'],
+};
+
+function kpi(label, value, sub, title) {
+  return el('div', { class: 'card kpi', 'data-size': 'sm', title }, el('header', {},
+    el('div', { class: 'muted' }, label),
+    el('div', { class: 'v' }, value, sub ? el('small', {}, ' ' + sub) : '')));
+}
+
+function renderKpis(d) {
+  const t = d.totals || {};
+  $('#kpis').replaceChildren(
+    kpi('Truyện xong', fmtNum(t.done), '/ ' + fmtNum(t.stories)),
+    kpi('Chương có audio', fmtNum(t.segments_done), '/ ' + fmtNum(t.segments_total)),
+    kpi('Tổng giờ audio', fmtHours(t.hours), 'giờ'),
+    kpi('Dung lượng', fmtSize(t.size_mb)),
+    kpi('Pipeline lúc ' + fmtTime(d.updated_at), d.pipeline_running ? 'Đang chạy' : 'Nghỉ', '',
+      'Cập nhật ' + (d.updated_at || '-') + (d.started_at ? ', bắt đầu ' + d.started_at : '')));
+}
+
+function checkBadge(c) {
+  if (!c?.verdict) return el('span', { class: 'muted' }, 'Chưa kiểm');
+  const title = `${fmtNum(c.chars)} ký tự, kiểm ${c.checked_at || '-'}`;
+  if (c.verdict === 'SACH') return badge('Sạch', 'good', title);
+  if (c.verdict === 'CANH_BAO') return badge('Cảnh báo ' + fmtNum(c.warnings), 'warning', title);
+  if (c.verdict === 'LOI') return badge('Lỗi ' + fmtNum(c.errors), 'critical', title);
+  return badge(String(c.verdict), null, title);
+}
+
+function sourceNode(source) {
+  const s = String(source || '');
+  if (!s) return null;
+  return /^https?:\/\//i.test(s)
+    ? el('a', { class: 'src', href: s, target: '_blank', rel: 'noopener noreferrer', title: s }, s.replace(/^https?:\/\//i, ''))
+    : el('span', { class: 'src', title: s }, s);
+}
+
+function row(s) {
+  const [label, tone] = STATES[s.state] || [String(s.state || '-')];
+  const done = num(s.segments_done), total = num(s.segments_total), wanted = num(s.segments_wanted);
+  const pct = total ? Math.min(100, done / total * 100) : 0;
+  const bar = el('div', { class: 'progress', role: 'progressbar', 'aria-label': 'Chương có audio', 'aria-valuenow': Math.round(pct), 'aria-valuemin': 0, 'aria-valuemax': 100 },
+    el('span', { style: `width: ${pct.toFixed(1)}%` }));
+  const failed = Array.isArray(s.failed) ? s.failed : [];
+  const title = String(s.title || s.name);
+  return el('tr', {},
+    el('td', {}, el('div', { class: 'story' },
+      el('a', { class: 'name', href: 'index.html', 'data-story': s.name, title: s.note ? `${title} (${s.note})` : title }, title),
+      sourceNode(s.source))),
+    el('td', {}, badge(label, tone), s.running ? el('div', { class: 'running mt-1' }, String(s.running)) : ''),
+    el('td', {}, el('div', { class: 'prog', title: wanted !== total ? `Cần tạo ${wanted} chương` : null },
+      bar, el('span', {}, total ? `${fmtNum(done)}/${fmtNum(total)}` : '-'))),
+    el('td', { class: 'num' }, fmtHours(s.hours)),
+    el('td', { class: 'num' }, fmtSize(s.size_mb)),
+    el('td', {}, checkBadge(s.check)),
+    el('td', { class: 'num' }, failed.length ? badge(fmtNum(failed.length), 'critical', failed.join('\n')) : '0'),
+    el('td', { title: s.voice ? 'Giọng ' + s.voice : null }, fmtTime(s.built_at)));
+}
+
+function showList(part, title = '', text = '') {
+  for (const p of ['skeleton', 'table', 'empty']) $('#list-' + p).hidden = p !== part;
+  $('#list').hidden = !part;
+  $('#list').setAttribute('aria-busy', String(part === 'skeleton'));
+  $('#empty-title').textContent = title;
+  $('#empty-text').textContent = text;
+}
+
+function render(d) {
+  renderKpis(d);
+  $('#kpis').hidden = false;
+  $('#kpis').setAttribute('aria-busy', 'false');
+  const stories = [...d.stories].sort((a, b) => num(a.priority) - num(b.priority));
+  const focused = document.activeElement?.dataset?.story;
+  $('#rows').replaceChildren(...stories.map(row));
+  if (focused) [...document.querySelectorAll('[data-story]')].find(a => a.dataset.story === focused)?.focus();
+  if (stories.length) showList('table');
+  else showList('empty', 'Chưa có truyện nào', 'Thêm truyện vào input/queue.csv.');
+}
+
+function showError(text) { $('#error').hidden = !text; $('#error-text').textContent = text; }
+
+let lastText = null, busy = false;
+async function load() {
+  if (busy) return;
+  busy = true; $('#reload').disabled = true;
+  try {
+    let r;
+    try { r = await fetch(STATUS_URL, { cache: 'no-store', signal: AbortSignal.timeout(10000) }); }
+    catch { throw new Error('Không kết nối được máy chủ. Kiểm tra máy chủ của trang nghe còn chạy không.'); }
+    if (r.status === 404) {
+      lastText = null; showError(''); $('#kpis').hidden = true;
+      showList('empty', 'Chưa có status.json', 'Chạy python scripts/run_pipeline.py --status-only');
+      return;
+    }
+    if (!r.ok) throw new Error(`Máy chủ trả mã ${r.status}. Bấm Nạp lại để thử lần nữa.`);
+    const text = await r.text();
+    if (text !== lastText) {
+      let d;
+      try { d = JSON.parse(text); } catch { d = null; }
+      if (!Array.isArray(d?.stories)) throw new Error('File status.json sai định dạng. Chạy python scripts/run_pipeline.py --status-only để tạo lại.');
+      render(d); lastText = text;
+    }
+    showError('');
+  } catch (err) {
+    /* Đã có số liệu thì giữ lại, chỉ báo là đang cũ */
+    showError(err.message + (lastText ? ' Đang hiện số liệu lần nạp trước.' : ''));
+    if (!lastText) { $('#kpis').hidden = true; showList(null); }
+  } finally { busy = false; $('#reload').disabled = false; }
+}
+
+/* index.html mở nội dung ở khoá nt_last: ghi trước để bấm truyện nào thì mở đúng truyện đó */
+$('#rows').addEventListener('click', ev => {
+  const a = ev.target.closest('[data-story]');
+  if (a) try { localStorage.setItem('nt_last', JSON.stringify(a.dataset.story)); } catch (e) {}
+});
+$('#reload').onclick = load;
+load();
+setInterval(load, REFRESH_MS);
+</script>
+</body>
+</html>

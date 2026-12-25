@@ -1,0 +1,532 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Nghe truyện</title>
+
+  <!-- 1. basecoat: component CSS + token shadcn (:root / html.dark). Pin version. -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/basecoat-css@1.0.2/dist/basecoat.cdn.min.css" />
+
+  <!-- 2. Tailwind Play CDN v4: utility class cho layout (grid, gap, p-*, md:*). -->
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+  <style type="text/tailwindcss">
+    /* dark: theo class html.dark (giong basecoat), khong theo prefers-color-scheme */
+    @custom-variant dark (&:where(.dark, .dark *));
+    /* Map token basecoat -> utility Tailwind: bg-card, text-muted-foreground, border-border ... */
+    @theme {
+      --color-background: var(--background);
+      --color-foreground: var(--foreground);
+      --color-card: var(--card);
+      --color-card-foreground: var(--card-foreground);
+      --color-popover: var(--popover);
+      --color-popover-foreground: var(--popover-foreground);
+      --color-primary: var(--primary);
+      --color-primary-foreground: var(--primary-foreground);
+      --color-secondary: var(--secondary);
+      --color-secondary-foreground: var(--secondary-foreground);
+      --color-muted: var(--muted);
+      --color-muted-foreground: var(--muted-foreground);
+      --color-accent: var(--accent);
+      --color-accent-foreground: var(--accent-foreground);
+      --color-destructive: var(--destructive);
+      --color-border: var(--border);
+      --color-input: var(--input);
+      --color-ring: var(--ring);
+      --color-chart-1: var(--chart-1);
+      --color-chart-2: var(--chart-2);
+      --color-chart-3: var(--chart-3);
+      --color-chart-4: var(--chart-4);
+      --color-chart-5: var(--chart-5);
+      --color-sidebar: var(--sidebar);
+      --color-sidebar-foreground: var(--sidebar-foreground);
+      --color-sidebar-border: var(--sidebar-border);
+      --radius-sm: calc(var(--radius) - 4px);
+      --radius-md: calc(var(--radius) - 2px);
+      --radius-lg: var(--radius);
+      --radius-xl: calc(var(--radius) + 4px);
+    }
+  </style>
+
+  <!-- 3. House tokens: ghi de token basecoat. Chart palette lay tu skill dataviz (da validate CVD). -->
+  <style>
+    :root {
+      --chart-1: #2a78d6; /* blue    */
+      --chart-2: #eb6834; /* orange  */
+      --chart-3: #1baf7a; /* aqua    */
+      --chart-4: #eda100; /* yellow  */
+      --chart-5: #e87ba4; /* magenta */
+      --status-good: #0ca30c;
+      --status-warning: #fab219;
+      --status-serious: #ec835a;
+      --status-critical: #d03b3b;
+      /* Motion token (references/motion.md): khong phat minh curve/duration khac */
+      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+      --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+      --dur-fast: 120ms;
+      --dur-base: 200ms;
+      --dur-slow: 260ms;
+      /* Thang z-index co ten: khong dung 999/9999 */
+      --z-dropdown: 20;
+      --z-sticky: 30;
+      --z-overlay: 40;
+      --z-dialog: 50;
+      --z-toast: 60;
+      --z-tooltip: 70;
+    }
+    html.dark {
+      --chart-1: #3987e5;
+      --chart-2: #d95926;
+      --chart-3: #199e70;
+      --chart-4: #c98500;
+      --chart-5: #d55181;
+    }
+    /* Be mat trinh duyet theo token (craft-floor.md muc 2): dau hieu re nhat cho thay trang duoc "lam" chu khong "lap" */
+    ::selection { background: color-mix(in oklab, var(--primary) 25%, transparent); }
+    :root { caret-color: var(--primary); accent-color: var(--primary); scrollbar-color: color-mix(in oklab, var(--foreground) 25%, transparent) transparent; }
+    :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+    h1, h2, h3 { text-wrap: balance; }
+    td, th, .tabulator, .kpi, [data-num] { font-variant-numeric: tabular-nums; }
+    input, select, textarea { font-size: max(1rem, 0.875em); } /* iOS Safari zoom input < 16px */
+    @media (prefers-reduced-motion: reduce) {
+      /* Giam va lam nhe, khong tat het: giu fade ngan de nguoi dung van biet cai gi vua doi */
+      *, ::before, ::after { transition-duration: 150ms !important; animation-duration: 150ms !important; animation-iteration-count: 1 !important; }
+      .xyz-in, .xyz-out, [xyz] { --xyz-translate-y: 0; --xyz-translate-x: 0; --xyz-scale: 1; }
+      html { scroll-behavior: auto !important; }
+    }
+    /* Vua moi man hinh (references/viewport-fit.md): dialog khong bao gio cao hon cua so, than cuon trong */
+    .dialog > * { width: min(var(--dlg-w, 40rem), calc(100vw - 2rem)); max-width: none; max-height: calc(100dvh - 2rem); }
+    .dialog > * > header, .dialog > * > footer { flex: none; }
+    .dialog > * > section { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+    /* Che do Huong dan (references/text-budget.md): chu huong dan an mac dinh, nut "Huong dan" / phim ? bat html.help */
+    html:not(.help) [data-help] { display: none !important; }
+    html.help [data-help] { font-size: 0.8125rem; line-height: 1.5; color: var(--muted-foreground); background: var(--muted); border-radius: calc(var(--radius) - 2px); padding: 0.375rem 0.625rem; }
+  </style>
+
+  <!-- 3b. CSS cua trang -->
+  <style>
+    /* Token rieng cua trang: accent dat nung giu tu ban cu, --mark (xanh ngoc) chi danh cho vach danh dau */
+    :root {
+      --primary: #a94c25; --primary-foreground: #fffaf5; --ring: #a94c25;
+      --mark: #1f7a73;
+      --side-w: clamp(13.5rem, 20vw, 18rem);
+    }
+    html.dark { --primary: #e08a5b; --primary-foreground: #26140a; --ring: #e08a5b; --mark: #62cabf; }
+
+    .hide { display: none !important; }
+
+    /* Khung: 2 vung cuon doc lap, vua khit cua so */
+    .shell { height: 100dvh; display: grid; grid-template-columns: var(--side-w) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+    .shell > aside { min-height: 0; display: flex; flex-direction: column; gap: 0.75rem; padding: 1rem 0.75rem;
+                     background: var(--sidebar); color: var(--sidebar-foreground); border-right: 1px solid var(--sidebar-border); }
+    .shell > main { min-height: 0; overflow-y: auto; }
+    .wrap { container-type: inline-size; max-width: 88rem; margin: 0 auto; padding: 1rem 1.5rem 2rem; }
+    .stack { display: flex; flex-direction: column; gap: 1rem; }
+    .muted { color: var(--muted-foreground); font-size: 0.875rem; }
+
+    /* Thu vien */
+    .brand { padding: 0 0.5rem; font-size: 1.125rem; font-weight: 600; }
+    #lib { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
+    .lib-item { display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem; border-radius: var(--radius); font-size: 0.875rem; cursor: pointer; }
+    .lib-item .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: start; cursor: pointer; }
+    .add { display: flex; gap: 0.5rem; }
+    .add input { flex: 1; min-width: 0; }
+
+    /* Dong chon duoc: chung cho thu vien, doan, danh dau */
+    .lib-item:hover, #segs .item:hover, #marks .item:hover { background: var(--accent); color: var(--accent-foreground); }
+    .lib-item.on, #segs .item.on { background: color-mix(in oklab, var(--primary) 14%, transparent); color: var(--foreground); font-weight: 600; }
+    .lib-item .t:focus-visible, .item .t:focus-visible, .item .d:focus-visible { outline-offset: -2px; border-radius: 4px; }
+
+    /* Dau trang + video */
+    .top { display: flex; align-items: flex-start; gap: 0.5rem; }
+    #title { flex: 1; min-width: 0; font-size: 1.5rem; line-height: 1.3; font-weight: 600; overflow-wrap: anywhere;
+             display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+    #ytwrap { width: min(100%, 46dvh * 16 / 9); aspect-ratio: 16 / 9; margin-inline: auto; background: var(--muted);
+              border-radius: var(--radius); overflow: hidden; }
+    #ytwrap iframe { width: 100%; height: 100%; display: block; }
+
+    /* Trinh phat: dinh dau vung cuon de vua doc vua dieu khien */
+    #player { position: sticky; top: 0; z-index: var(--z-sticky); }
+    #time { font-variant-numeric: tabular-nums; }
+    .bar { position: relative; height: 1.75rem; display: flex; gap: 2px; cursor: pointer; margin: 0.5rem 0 0.875rem; }
+    .bar .seg { min-width: 2px; border-radius: 4px; background: color-mix(in oklab, var(--foreground) 13%, var(--card)); }
+    .bar .seg:hover { background: color-mix(in oklab, var(--foreground) 22%, var(--card)); }
+    .bar .seg.on { background: color-mix(in oklab, var(--primary) 32%, var(--card)); }
+    .bar .fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; background: var(--primary); opacity: 0.6; pointer-events: none; }
+    .bar .tick { position: absolute; top: -4px; bottom: -4px; width: 4px; margin-left: -2px; border-radius: 2px;
+                 background: var(--mark); box-shadow: 0 0 0 1px var(--card); pointer-events: none; }
+    /* Hai cum khong tu vo: khung hep thi ca cum phai xuong dong, select toc do khong roi mot minh */
+    .controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; }
+    .controls > div { display: flex; align-items: center; gap: 0.5rem; }
+    #play { min-width: 5.5rem; }
+    #markBtn svg { color: var(--mark); }
+    .split-label { display: flex; align-items: center; gap: 0.5rem; white-space: nowrap; }
+    #split { width: 4rem; }
+    #rate { width: 5.5rem; }
+
+    /* Doan + danh dau + chu */
+    .reader { display: grid; gap: 1rem; align-items: start; }
+    #cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; align-items: start; min-width: 0; }
+    @container (width >= 52rem) {
+      .reader:has(> #textCard:not(.hide)) { grid-template-columns: minmax(0, 1fr) minmax(17rem, 26%); }
+      .reader:has(> #textCard:not(.hide)) > #cols { order: 2; grid-template-columns: minmax(0, 1fr); }
+    }
+    #segs, #marks { max-height: clamp(11rem, 42dvh, 30rem); overflow-y: auto; padding-inline: 0.5rem; }
+    #segs > .muted, #marks > .muted { padding: 0.25rem 0.5rem; }
+    #segs .item, #marks .item { display: flex; flex-wrap: nowrap; align-items: center; gap: 0.625rem; padding: 0.375rem 0.5rem; border: 0;
+                               border-radius: var(--radius); font-size: 0.875rem; cursor: pointer; }
+    .item .n { width: 1.5rem; flex: none; text-align: end; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+    .item .t { flex: 1; min-width: 0; text-align: start; overflow-wrap: anywhere; cursor: pointer; }
+    .item .d { flex: none; color: var(--muted-foreground); font-weight: 400; font-variant-numeric: tabular-nums; }
+    #marks .d { color: var(--mark); font-weight: 600; cursor: pointer; }
+    #marks input { flex: 1; min-width: 0; font-size: 0.875rem; }
+    #marks input:not(:hover, :focus) { border-color: transparent; background: transparent; }
+
+    /* Van xuoi de doc theo: cung font voi ca trang (mot font), chi to va thoang hon */
+    #text { max-width: 44rem; margin-inline: auto; padding-block: 0.5rem; white-space: pre-wrap; overflow-wrap: break-word;
+            font-size: 1.125rem; line-height: 1.8; }
+    #text h2 { font-size: 1.5rem; line-height: 1.35; font-weight: 600; margin-bottom: 0.75rem; }
+    #text:empty::before { content: "Chưa có chữ"; font-size: 0.875rem; color: var(--muted-foreground); }
+  </style>
+
+  <!-- 4. Theme init TRUOC khi paint de khong flash. -->
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem("theme");
+        if (t === "dark" || (!t && matchMedia("(prefers-color-scheme: dark)").matches)) document.documentElement.classList.add("dark");
+        if (localStorage.getItem("help") === "1") document.documentElement.classList.add("help");
+      } catch (e) {}
+    })();
+  </script>
+
+</head>
+<body class="bg-background text-foreground antialiased">
+<div class="shell">
+<aside aria-label="Thư viện">
+  <div class="brand">Nghe truyện</div>
+  <div id="lib"></div>
+  <p data-help>Dán link YouTube rồi bấm nút cộng để thêm vào thư viện.</p>
+  <form class="add" id="addYt">
+    <input class="input" type="text" id="ytUrl" placeholder="Link YouTube" aria-label="Link YouTube">
+    <button type="submit" class="btn" data-variant="outline" data-size="icon" title="Thêm vào thư viện" aria-label="Thêm vào thư viện"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button>
+  </form>
+</aside>
+<main>
+  <div class="wrap"><div class="stack">
+    <div class="top">
+      <h1 id="title">Chọn một nội dung</h1>
+      <a class="btn" data-variant="ghost" data-size="sm" href="status.html" target="_blank" rel="noopener">Trạng thái</a>
+      <button type="button" class="btn" data-variant="ghost" data-size="sm" id="btn-help" aria-pressed="false" aria-keyshortcuts="?" onclick="ui.toggleHelp()">Hướng dẫn</button>
+      <button type="button" class="btn" data-variant="ghost" data-size="icon-sm" title="Đổi nền sáng/tối" aria-label="Đổi nền sáng/tối" onclick="ui.toggleTheme()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 18a6 6 0 0 0 0-12v12z"/></svg></button>
+    </div>
+    <div id="ytwrap" class="hide"></div>
+    <audio id="audio" preload="auto"></audio>
+
+    <div class="card hide" data-size="sm" id="player"><section>
+      <span id="time" class="muted"></span>
+      <div class="bar" id="bar"></div>
+      <div class="controls">
+        <div>
+          <button type="button" class="btn" data-variant="outline" data-size="icon" id="prev" title="Đoạn trước" aria-label="Đoạn trước"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="19 20 9 12 19 4 19 20"/><line x1="5" x2="5" y1="19" y2="5"/></svg></button>
+          <button type="button" class="btn" data-variant="outline" id="back" title="Lùi 10 giây" aria-keyshortcuts="ArrowLeft">-10s</button>
+          <button type="button" class="btn" id="play" aria-keyshortcuts="Space">Phát</button>
+          <button type="button" class="btn" data-variant="outline" id="fwd" title="Tới 10 giây" aria-keyshortcuts="ArrowRight">+10s</button>
+          <button type="button" class="btn" data-variant="outline" data-size="icon" id="next" title="Đoạn sau" aria-label="Đoạn sau"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" x2="19" y1="5" y2="19"/></svg></button>
+        </div>
+        <div>
+          <button type="button" class="btn" data-variant="outline" id="markBtn" title="Đánh dấu vị trí đang nghe (phím M)" aria-keyshortcuts="M"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/></svg>Đánh dấu</button>
+          <label class="muted split-label">Chia đều <input class="input" id="split" type="number" min="0" max="99" title="0 = theo đoạn gốc"></label>
+          <select class="select" id="rate" title="Tốc độ" aria-label="Tốc độ">
+            <option value="0.75">0,75x</option><option value="1" selected>1x</option><option value="1.25">1,25x</option><option value="1.5">1,5x</option><option value="2">2x</option>
+          </select>
+        </div>
+      </div>
+      <p data-help class="mt-3">Bấm vào thanh để tua. Phím: Space phát hoặc dừng, ← → lùi hoặc tới 10 giây, M đánh dấu, ? tắt hướng dẫn. Chia đều 0 là theo đoạn gốc.</p>
+    </section></div>
+
+    <div class="reader">
+      <div class="hide" id="cols">
+        <div class="card" data-size="sm"><header><h3>Đoạn</h3></header><section id="segs"></section></div>
+        <div class="card" data-size="sm"><header><h3>Đánh dấu</h3></header><section id="marks"></section></div>
+      </div>
+      <div class="card hide" id="textCard"><section><div id="text"></div></section></div>
+    </div>
+  </div></div>
+</main>
+</div>
+
+<script>
+// Theme + che do Huong dan (rut gon tu boilerplate ui-kit-html, trang khong co chart/bang/toast)
+const ui = {
+  toggleTheme() {
+    const dark = document.documentElement.classList.toggle("dark");
+    try { localStorage.setItem("theme", dark ? "dark" : "light"); } catch (e) {}
+  },
+  toggleHelp(force) {
+    const on = document.documentElement.classList.toggle("help", force);
+    try { localStorage.setItem("help", on ? "1" : "0"); } catch (e) {}
+    document.getElementById("btn-help").setAttribute("aria-pressed", String(on));
+  },
+};
+ui.toggleHelp(document.documentElement.classList.contains("help"));
+document.addEventListener("keydown", (e) => {
+  if (e.key === "?" && !e.target.closest("input, textarea, select, [contenteditable]")) ui.toggleHelp();
+});
+</script>
+
+<script>
+const $ = s => document.querySelector(s);
+const LIB = '../output/library/';
+const LS = {
+  get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
+  set(k, v) { localStorage.setItem(k, JSON.stringify(v)); }
+};
+const fmt = s => { s = Math.max(0, Math.floor(s)); const m = Math.floor(s / 60);
+  return (m >= 60 ? Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0') : m) + ':' + String(s % 60).padStart(2, '0'); };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+let stories = [], cur = null, eng = null, segs = [], marks = [], activeSeg = -1, activeChap = null, openSeq = 0;
+let rate = LS.get('nt_rate', 1);
+
+/* ---------- Hai loại nguồn phát, chung một giao diện: time/seek/play/pause ---------- */
+function audioEngine(story) {
+  const a = $('#audio'), base = LIB + story.id + '/', parts = story.segments, starts = [];
+  let total = 0, idx = -1;
+  parts.forEach(p => { starts.push(total); total += p.duration; });
+  function load(i, at, play) {
+    idx = i; a.src = base + parts[i].file;
+    a.onloadedmetadata = () => {
+      a.onloadedmetadata = null;
+      a.playbackRate = rate; a.currentTime = at; if (play) a.play().catch(() => {});
+    };
+  }
+  a.onended = () => { if (idx < parts.length - 1) load(idx + 1, 0, true); };
+  return {
+    duration: total,
+    chapters: parts.map((p, i) => ({ title: p.title || 'Phần ' + (i + 1), start: starts[i], end: starts[i] + p.duration, text: p.text, textUrl: p.text_file ? base + p.text_file : null })),
+    time: () => idx < 0 ? 0 : starts[idx] + (a.currentTime || 0),
+    seek(x, play) {
+      x = Math.max(0, Math.min(x, total - 0.2));
+      const i = Math.max(0, starts.findLastIndex(s => s <= x)), go = play ?? !a.paused;
+      if (i === idx && a.readyState) { a.currentTime = x - starts[i]; if (go) a.play(); }
+      else load(i, x - starts[i], go);
+    },
+    play() { idx < 0 ? load(0, 0, true) : a.play(); },
+    pause() { a.pause(); },
+    playing: () => !a.paused && !a.ended,
+    rate(r) { a.playbackRate = r; },
+    destroy() { a.onended = a.onloadedmetadata = null; a.pause(); a.removeAttribute('src'); a.load(); }
+  };
+}
+
+let ytApi = null;
+function loadYt() {
+  return ytApi ??= new Promise((res, rej) => {
+    window.onYouTubeIframeAPIReady = () => res();
+    const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api';
+    s.onerror = () => { ytApi = null; s.remove(); rej(new Error('Không tải được YouTube')); };
+    document.head.append(s);
+  });
+}
+async function ytEngine(item, alive, onReady) {
+  await loadYt();
+  if (!alive()) return null;
+  $('#ytwrap').innerHTML = '<div id="yt"></div>';
+  let p, poll;
+  const e = {
+    duration: 0, chapters: [],
+    time: () => p?.getCurrentTime?.() || 0,
+    seek(x, play) {
+      const was = e.playing();
+      p.seekTo?.(x, true);
+      if (play ?? was) p.playVideo?.(); else p.pauseVideo?.();
+    },
+    play() { p.playVideo?.(); }, pause() { p.pauseVideo?.(); },
+    playing: () => p?.getPlayerState?.() === 1,
+    rate(r) { p.setPlaybackRate?.(r); },
+    destroy() { clearInterval(poll); p?.destroy?.(); if (alive()) $('#ytwrap').innerHTML = ''; }
+  };
+  p = new YT.Player('yt', {
+    videoId: item.vid, playerVars: { playsinline: 1, rel: 0 },
+    events: { onReady() {
+      poll = setInterval(() => {
+        const d = p.getDuration();
+        if (!d) return;
+        clearInterval(poll);
+        if (!alive()) return;
+        e.duration = d;
+        const t = p.getVideoData?.().title;
+        const saved = ytItems.find(y => y.id === item.id);
+        if (t && saved && saved.title !== t) { saved.title = item.title = t; saveYt(); renderLib(); $('#title').textContent = t; }
+        onReady(e);
+      }, 300);
+    } }
+  });
+  return e;
+}
+
+/* ---------- Thư viện ---------- */
+const ytList = () => LS.get('nt_youtube', []);
+let ytItems = ytList();
+const saveYt = () => LS.set('nt_youtube', ytItems);
+window.addEventListener('storage', ev => { if (ev.key === 'nt_youtube') { ytItems = ytList(); renderLib(); } });
+const allItems = () => [...stories.map(s => ({ ...s, kind: 'story' })), ...ytItems.map(y => ({ ...y, kind: 'yt' }))];
+
+function renderLib() {
+  $('#lib').innerHTML = allItems().map(it => `
+    <div class="lib-item ${cur?.id === it.id ? 'on' : ''}" data-id="${esc(it.id)}">
+      <button type="button" class="t" title="${esc(it.title)}">${esc(it.title)}</button>
+      <span class="badge" data-variant="outline">${it.kind === 'yt' ? 'YouTube' : fmt(it.duration)}</span>
+      ${it.kind === 'yt' ? '<button type="button" class="btn" data-variant="ghost" data-size="icon-xs" data-del title="Xoá khỏi thư viện" aria-label="Xoá khỏi thư viện"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>' : ''}
+    </div>`).join('') || '<div class="muted p-2">Chưa có nội dung</div>';
+}
+$('#lib').onclick = ev => {
+  const row = ev.target.closest('.lib-item'); if (!row) return;
+  if (ev.target.closest('[data-del]')) {
+    ytItems = ytList().filter(y => y.id !== row.dataset.id); saveYt();
+    if (cur?.id === row.dataset.id) location.reload(); else renderLib();
+    return;
+  }
+  open(row.dataset.id);
+};
+$('#addYt').onsubmit = ev => {
+  ev.preventDefault();
+  const m = $('#ytUrl').value.match(/(?:v=|youtu\.be\/|shorts\/|embed\/|live\/)([\w-]{11})/);
+  if (!m) { $('#ytUrl').select(); return; }
+  const id = 'yt_' + m[1];
+  ytItems = ytList();
+  if (!ytItems.some(y => y.id === id)) { ytItems.push({ id, vid: m[1], title: 'YouTube ' + m[1] }); saveYt(); }
+  $('#ytUrl').value = ''; open(id);
+};
+
+/* ---------- Mở một nội dung ---------- */
+const clampSplit = v => Math.min(99, Math.max(0, Math.floor(+v || 0)));
+async function open(id) {
+  const it = allItems().find(x => x.id === id); if (!it) return;
+  const seq = ++openSeq, alive = () => seq === openSeq;
+  eng?.destroy(); eng = null; cur = it; segs = []; activeSeg = -1; activeChap = null;
+  LS.set('nt_last', id);
+  marks = LS.get('nt_marks_' + id, []);
+  $('#title').textContent = it.title;
+  $('#text').textContent = '';
+  $('#ytwrap').classList.toggle('hide', it.kind !== 'yt');
+  ['#player', '#cols'].forEach(s => $(s).classList.remove('hide'));
+  $('#textCard').classList.toggle('hide', it.kind !== 'story');
+  $('#split').value = clampSplit(LS.get('nt_split_' + id, it.kind === 'yt' ? 10 : 0));
+  $('#rate').value = rate;
+  renderLib(); render();
+  const ready = e => {
+    if (!alive()) { e.destroy(); return; }
+    eng = e; eng.rate(rate); buildSegs();
+    const pos = LS.get('nt_pos_' + id, 0);
+    if (pos > 1 && pos < eng.duration - 2) eng.seek(pos, false);
+  };
+  try {
+    if (it.kind === 'story') {
+      const r = await fetch(LIB + id + '/story.json');
+      if (!r.ok) throw new Error('Không đọc được truyện (' + r.status + ')');
+      const story = await r.json();
+      if (!alive()) return;
+      if (!story.segments?.length) throw new Error('Truyện chưa có audio');
+      ready(audioEngine(story));
+    } else await ytEngine(it, alive, ready);
+  } catch (err) {
+    if (alive()) $('#time').textContent = err.message;
+  }
+}
+
+/* ---------- Đoạn: theo mốc gốc, hoặc chia đều N phần ---------- */
+function buildSegs() {
+  const n = clampSplit($('#split').value);
+  if (n > 0 || !eng.chapters.length) {
+    const k = n || 10, len = eng.duration / k;
+    segs = Array.from({ length: k }, (_, i) => ({ title: 'Phần ' + (i + 1), start: i * len, end: (i + 1) * len }));
+  } else segs = eng.chapters;
+  activeSeg = -1; activeChap = null; render();
+}
+$('#split').onchange = () => { const n = clampSplit($('#split').value); $('#split').value = n; if (!eng) return; LS.set('nt_split_' + cur.id, n); buildSegs(); };
+
+function render() {
+  const D = eng?.duration || 1;
+  $('#bar').innerHTML = segs.map((s, i) => `<div class="seg" data-i="${i}" style="flex:${(s.end - s.start).toFixed(2)}" title="${esc(s.title)}"></div>`).join('')
+    + '<div class="fill" id="fill"></div>'
+    + marks.map(m => `<div class="tick" style="left:${(m.t / D * 100).toFixed(2)}%"></div>`).join('');
+  $('#segs').innerHTML = segs.map((s, i) => `
+    <div class="item" data-i="${i}"><span class="n">${i + 1}</span><button type="button" class="t">${esc(s.title)}</button>
+    <span class="d">${fmt(s.start)} · ${fmt(s.end - s.start)}</span></div>`).join('');
+  $('#marks').innerHTML = marks.map((m, i) => `
+    <div class="item" data-i="${i}"><button type="button" class="d" title="Nghe từ đây">${fmt(m.t)}</button>
+    <input class="input" type="text" value="${esc(m.note)}" placeholder="Ghi chú" aria-label="Ghi chú">
+    <button type="button" class="btn" data-variant="ghost" data-size="icon-xs" data-del title="Xoá đánh dấu" aria-label="Xoá đánh dấu"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>`).join('')
+    || '<div class="muted">Chưa có đánh dấu</div><p data-help>Bấm Đánh dấu hoặc phím M khi đang nghe.</p>';
+  activeSeg = -1; tick();
+}
+
+function tick() {
+  if (!eng) return;
+  const t = eng.time(), D = eng.duration || 1;
+  const fill = $('#fill'); if (fill) fill.style.width = (t / D * 100) + '%';
+  $('#time').textContent = fmt(t) + ' / ' + fmt(eng.duration);
+  $('#play').textContent = eng.playing() ? 'Dừng' : 'Phát';
+  const i = segs.findIndex(s => t >= s.start && t < s.end);
+  if (i !== activeSeg && i >= 0) {
+    activeSeg = i;
+    document.querySelectorAll('#segs .item, #bar .seg').forEach(el => el.classList.toggle('on', +el.dataset.i === i));
+  }
+  const ch = eng.chapters.find(c => t >= c.start && t < c.end);
+  if (ch && ch !== activeChap) {
+    activeChap = ch;
+    const show = () => { if (activeChap === ch) { $('#text').innerHTML = `<h2>${esc(ch.title)}</h2>${esc(ch.text)}`; $('#text').closest('section, .card, div')?.scrollTo?.(0, 0); } };
+    if (ch.text) show();
+    else if (ch.textUrl) fetch(ch.textUrl).then(r => r.ok ? r.text() : '').then(t => { ch.text = t; if (t) show(); }).catch(() => {});
+  }
+  if (eng.playing()) LS.set('nt_pos_' + cur.id, t);
+}
+setInterval(tick, 250);
+
+/* ---------- Điều khiển ---------- */
+const saveMarks = () => LS.set('nt_marks_' + cur.id, marks);
+function addMark() {
+  if (!eng || !eng.duration) return;
+  const t = Math.round(eng.time() * 10) / 10;
+  const mk = { t, note: '' };
+  marks.push(mk); marks.sort((a, b) => a.t - b.t); saveMarks(); render();
+  document.querySelectorAll('#marks input')[marks.indexOf(mk)]?.focus();
+}
+const jumpSeg = d => { if (eng && segs.length) eng.seek(segs[Math.min(Math.max(0, activeSeg + d), segs.length - 1)].start); };
+
+$('#play').onclick = () => eng && (eng.playing() ? eng.pause() : eng.play());
+$('#back').onclick = () => eng?.seek(eng.time() - 10);
+$('#fwd').onclick = () => eng?.seek(eng.time() + 10);
+$('#prev').onclick = () => jumpSeg(-1);
+$('#next').onclick = () => jumpSeg(1);
+$('#markBtn').onclick = addMark;
+$('#rate').onchange = ev => { rate = +ev.target.value; LS.set('nt_rate', rate); eng?.rate(rate); };
+$('#bar').onclick = ev => { const r = $('#bar').getBoundingClientRect(); eng?.seek((ev.clientX - r.left) / r.width * eng.duration); };
+$('#segs').onclick = ev => { const el = ev.target.closest('.item'); if (el && eng) eng.seek(segs[+el.dataset.i].start, true); };
+$('#marks').onclick = ev => {
+  const el = ev.target.closest('.item'); if (!el) return;
+  const i = +el.dataset.i;
+  if (ev.target.closest('[data-del]')) { marks.splice(i, 1); saveMarks(); render(); }
+  else if (ev.target.tagName !== 'INPUT') eng?.seek(marks[i].t, true);
+};
+$('#marks').oninput = ev => { const el = ev.target.closest('.item'); if (el) { marks[+el.dataset.i].note = ev.target.value; saveMarks(); } };
+document.onkeydown = ev => {
+  if (/INPUT|SELECT/.test(ev.target.tagName) || !eng) return;
+  if (ev.code === 'Space') { ev.preventDefault(); $('#play').click(); }
+  else if (ev.key === 'ArrowLeft') $('#back').click();
+  else if (ev.key === 'ArrowRight') $('#fwd').click();
+  else if (ev.key.toLowerCase() === 'm') addMark();
+};
+
+/* ---------- Khởi động ---------- */
+(async () => {
+  try { stories = await (await fetch(LIB + 'index.json')).json(); } catch { stories = []; }
+  renderLib();
+  const last = LS.get('nt_last', null), items = allItems();
+  if (items.length) open(items.some(x => x.id === last) ? last : items[0].id);
+})();
+</script>
+</body>
+</html>
