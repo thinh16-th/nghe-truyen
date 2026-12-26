@@ -234,9 +234,9 @@
   <div class="brand">Nghe truyện</div>
   <div id="lib"></div>
   <div id="serverPanel" class="hide" style="padding:.5rem;margin-bottom:.5rem;border-radius:var(--radius);background:var(--muted)">
-    <label class="muted" style="font-size:.8rem">Server nhà
+    <label class="muted" style="font-size:.8rem">Kho truyện
     <span style="display:flex;gap:.25rem;margin-top:.25rem">
-      <input class="input" id="serverUrl" type="url" placeholder="http://192.168.x.x:8049" value="" style="flex:1;font-size:.85rem">
+      <input class="input" id="serverUrl" type="url" placeholder="Địa chỉ kho truyện" value="" style="flex:1;font-size:.85rem">
       <button type="button" class="btn" data-variant="outline" data-size="sm" id="serverBtn">Nối</button>
     </span></label>
     <small id="serverStatus" class="muted" style="display:block;margin-top:.25rem"></small>
@@ -313,10 +313,13 @@ document.addEventListener("keydown", (e) => {
 <script>
 const $ = s => document.querySelector(s);
 const isRemote = !location.hostname.match(/^(localhost|127\.|192\.168\.|10\.|0\.0\.0\.0)/);
+const linkServer = new URLSearchParams(location.hash.slice(1)).get('server');
+if (linkServer && /^https:\/\//.test(linkServer)) {
+  localStorage.setItem('nt_server', linkServer.replace(/\/+$/, ''));
+  history.replaceState(null, '', location.pathname);
+}
 const savedServer = localStorage.getItem('nt_server') || '';
-const useDrive = isRemote && !savedServer;
 const LIB = savedServer ? savedServer.replace(/\/$/, '') + '/output/library/' : '../output/library/';
-let driveData = null;
 const LS = {
   get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
   set(k, v) { localStorage.setItem(k, JSON.stringify(v)); }
@@ -333,9 +336,8 @@ function audioEngine(story) {
   const a = $('#audio'), base = LIB + story.id + '/', parts = story.segments, starts = [];
   let total = 0, idx = -1;
   parts.forEach(p => { starts.push(total); total += p.duration; });
-  function srcFor(i) { return parts[i].drive_url || (base + parts[i].file); }
   function load(i, at, play) {
-    idx = i; a.src = srcFor(i);
+    idx = i; a.src = base + parts[i].file;
     a.onloadedmetadata = () => {
       a.onloadedmetadata = null;
       a.playbackRate = rate; if (at > 0) a.currentTime = at; if (play) a.play().catch(() => {});
@@ -467,16 +469,9 @@ async function open(id) {
   };
   try {
     if (it.kind === 'story') {
-      let story;
-      if (useDrive && driveData) {
-        const ds = driveData.stories.find(s => s.id === id);
-        if (!ds) throw new Error('Truyện không có trên Drive');
-        story = ds.story_data;
-      } else {
-        const r = await fetch(LIB + id + '/story.json');
-        if (!r.ok) throw new Error('Không đọc được truyện (' + r.status + ')');
-        story = await r.json();
-      }
+      const r = await fetch(LIB + id + '/story.json');
+      if (!r.ok) throw new Error('Không đọc được truyện (' + r.status + ')');
+      const story = await r.json();
       if (!alive()) return;
       if (!story.segments?.length) throw new Error('Truyện chưa có audio');
       ready(audioEngine(story));
@@ -626,7 +621,7 @@ function initServerPanel() {
   if (!isRemote && !savedServer) return;
   panel.classList.remove('hide');
   inp.value = savedServer || LS.get('nt_server_hint', '');
-  if (savedServer) st.textContent = 'Đã nối ' + savedServer;
+  if (savedServer) st.textContent = 'Đã nối ' + new URL(savedServer).host;
   btn.onclick = async () => {
     const url = inp.value.trim().replace(/\/+$/, '');
     if (!url) { localStorage.removeItem('nt_server'); location.reload(); return; }
@@ -638,7 +633,7 @@ function initServerPanel() {
       LS.set('nt_server_hint', url);
       location.reload();
     } catch (e) {
-      st.textContent = 'Không nối được — kiểm tra server nhà đang chạy và cùng Wi-Fi';
+      st.textContent = 'Không nối được — kiểm tra lại địa chỉ hoặc mạng';
       st.style.color = 'var(--destructive)';
     }
   };
@@ -647,14 +642,7 @@ function initServerPanel() {
 /* ---------- Khởi động ---------- */
 (async () => {
   initServerPanel();
-  if (useDrive) {
-    try {
-      driveData = await (await fetch('drive_index.json')).json();
-      stories = driveData.stories.map(s => ({ id: s.id, title: s.title, kind: 'story' }));
-    } catch { stories = []; }
-  } else {
-    try { stories = await (await fetch(LIB + 'index.json')).json(); } catch { stories = []; }
-  }
+  try { stories = await (await fetch(LIB + 'index.json')).json(); } catch { stories = []; }
   renderLib();
   const last = LS.get('nt_last', null), items = allItems();
   if (items.length) open(items.some(x => x.id === last) ? last : items[0].id);
