@@ -191,6 +191,29 @@
             font-size: 1.125rem; line-height: 1.8; }
     #text h2 { font-size: 1.5rem; line-height: 1.35; font-weight: 600; margin-bottom: 0.75rem; }
     #text:empty::before { content: "Chưa có chữ"; font-size: 0.875rem; color: var(--muted-foreground); }
+
+    /* Dien thoai: mot cot, ca trang cuon, thu vien thanh dai ngang, nut du lon de bam */
+    @media (max-width: 47.99rem) {
+      .shell { display: block; height: auto; min-height: 100dvh; }
+      .shell > aside { border-right: 0; border-bottom: 1px solid var(--sidebar-border); padding: 0.5rem 0.75rem; gap: 0.5rem; }
+      .brand { display: none; }
+      #lib { flex: none; flex-direction: row; gap: 0.375rem; overflow-x: auto; overflow-y: hidden; }
+      .lib-item { flex: none; max-width: 75vw; border: 1px solid var(--sidebar-border); }
+      .shell > main { overflow: visible; }
+      .wrap { padding: 0.75rem 0.75rem 1.5rem; }
+      .top .only-wide { display: none; }
+      #title { font-size: 1.25rem; }
+      #player > section { padding-block: 0.625rem; }
+      .bar { height: 2.25rem; margin: 0.375rem 0 0.625rem; }
+      .controls > div { width: 100%; justify-content: space-between; }
+      .controls .btn, .controls .select { min-height: 2.75rem; }
+      #play { flex: 1; }
+      #cols { grid-template-columns: minmax(0, 1fr); }
+      #segs, #marks { max-height: 50dvh; }
+      #segs .item, #marks .item { padding-block: 0.625rem; }
+      #text { font-size: 1.0625rem; line-height: 1.75; }
+      .input, .select { font-size: 1rem; }
+    }
   </style>
 
   <!-- 4. Theme init TRUOC khi paint de khong flash. -->
@@ -220,7 +243,7 @@
   <div class="wrap"><div class="stack">
     <div class="top">
       <h1 id="title">Chọn một nội dung</h1>
-      <a class="btn" data-variant="ghost" data-size="sm" href="status.html" target="_blank" rel="noopener">Trạng thái</a>
+      <a class="btn only-wide" data-variant="ghost" data-size="sm" href="status.html" target="_blank" rel="noopener">Trạng thái</a>
       <button type="button" class="btn" data-variant="ghost" data-size="sm" id="btn-help" aria-pressed="false" aria-keyshortcuts="?" onclick="ui.toggleHelp()">Hướng dẫn</button>
       <button type="button" class="btn" data-variant="ghost" data-size="icon-sm" title="Đổi nền sáng/tối" aria-label="Đổi nền sáng/tối" onclick="ui.toggleTheme()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 18a6 6 0 0 0 0-12v12z"/></svg></button>
     </div>
@@ -302,8 +325,10 @@ function audioEngine(story) {
     idx = i; a.src = base + parts[i].file;
     a.onloadedmetadata = () => {
       a.onloadedmetadata = null;
-      a.playbackRate = rate; a.currentTime = at; if (play) a.play().catch(() => {});
+      a.playbackRate = rate; if (at > 0) a.currentTime = at; if (play) a.play().catch(() => {});
     };
+    // Goi play ngay (khong cho metadata): khi man hinh tat, trinh duyet chi cho phat tiep neu play() noi lien voi su kien ended
+    if (play) a.play().catch(() => {});
   }
   a.onended = () => { if (idx < parts.length - 1) load(idx + 1, 0, true); };
   return {
@@ -513,8 +538,32 @@ function tick() {
     else if (ch.textUrl) fetch(ch.textUrl).then(r => r.ok ? r.text() : '').then(t => { ch.text = t; if (t) show(); }).catch(() => {});
   }
   if (eng.playing()) LS.set('nt_pos_' + cur.id, t);
+  syncMedia(ch);
 }
 setInterval(tick, 250);
+
+/* ---------- Phát nền: tên chương + nút điều khiển trên màn hình khoá / thanh thông báo ---------- */
+let mediaKey = '';
+function syncMedia(ch) {
+  const ms = navigator.mediaSession; if (!ms || !cur || cur.kind !== 'story') return;
+  ms.playbackState = eng.playing() ? 'playing' : 'paused';
+  const key = cur.id + '|' + (ch ? ch.n : '');
+  if (key === mediaKey) return;
+  mediaKey = key;
+  ms.metadata = new MediaMetadata({ title: ch ? ch.title : cur.title, artist: cur.title, album: 'Nghe truyện' });
+}
+if (navigator.mediaSession) {
+  const on = (name, fn) => { try { navigator.mediaSession.setActionHandler(name, fn); } catch (e) {} };
+  on('play', () => { eng?.play(); tick(); });
+  on('pause', () => { eng?.pause(); tick(); });
+  on('seekbackward', d => { eng?.seek(eng.time() - (d.seekOffset || 10)); tick(); });
+  on('seekforward', d => { eng?.seek(eng.time() + (d.seekOffset || 10)); tick(); });
+  on('previoustrack', () => { jumpSeg(-1); tick(); });
+  on('nexttrack', () => { jumpSeg(1); tick(); });
+}
+// Khi man hinh tat, setInterval bi bop cham: dua vao su kien cua the audio de luu vi tri va doi ten chuong
+['timeupdate', 'playing', 'pause'].forEach(n => $('#audio').addEventListener(n, () => { if (document.hidden) tick(); }));
+addEventListener('pagehide', () => { if (eng && cur) LS.set('nt_pos_' + cur.id, eng.time()); });
 
 /* ---------- Điều khiển ---------- */
 const saveMarks = () => LS.set('nt_marks_' + cur.id, marks);
