@@ -233,6 +233,14 @@
 <aside aria-label="Thư viện">
   <div class="brand">Nghe truyện</div>
   <div id="lib"></div>
+  <div id="serverPanel" class="hide" style="padding:.5rem;margin-bottom:.5rem;border-radius:var(--radius);background:var(--muted)">
+    <label class="muted" style="font-size:.8rem">Server nhà
+    <span style="display:flex;gap:.25rem;margin-top:.25rem">
+      <input class="input" id="serverUrl" type="url" placeholder="http://192.168.x.x:8049" value="" style="flex:1;font-size:.85rem">
+      <button type="button" class="btn" data-variant="outline" data-size="sm" id="serverBtn">Nối</button>
+    </span></label>
+    <small id="serverStatus" class="muted" style="display:block;margin-top:.25rem"></small>
+  </div>
   <p data-help>Dán link YouTube rồi bấm nút cộng để thêm vào thư viện.</p>
   <form class="add" id="addYt">
     <input class="input" type="text" id="ytUrl" placeholder="Link YouTube" aria-label="Link YouTube">
@@ -304,7 +312,9 @@ document.addEventListener("keydown", (e) => {
 
 <script>
 const $ = s => document.querySelector(s);
-const LIB = '../output/library/';
+const isRemote = !location.hostname.match(/^(localhost|127\.|192\.168\.|10\.|0\.0\.0\.0)/);
+const savedServer = localStorage.getItem('nt_server') || '';
+const LIB = savedServer ? savedServer.replace(/\/$/, '') + '/output/library/' : '../output/library/';
 const LS = {
   get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
   set(k, v) { localStorage.setItem(k, JSON.stringify(v)); }
@@ -600,8 +610,33 @@ document.onkeydown = ev => {
   else if (ev.key.toLowerCase() === 'm') addMark();
 };
 
+/* ---------- Server panel (GitHub Pages → kết nối server nhà) ---------- */
+function initServerPanel() {
+  const panel = $('#serverPanel'), inp = $('#serverUrl'), btn = $('#serverBtn'), st = $('#serverStatus');
+  if (!isRemote && !savedServer) return;
+  panel.classList.remove('hide');
+  inp.value = savedServer || LS.get('nt_server_hint', '');
+  if (savedServer) st.textContent = 'Đã nối ' + savedServer;
+  btn.onclick = async () => {
+    const url = inp.value.trim().replace(/\/+$/, '');
+    if (!url) { localStorage.removeItem('nt_server'); location.reload(); return; }
+    st.textContent = 'Đang thử…';
+    try {
+      const r = await fetch(url + '/output/library/index.json', {mode: 'cors'});
+      if (!r.ok) throw new Error(r.status);
+      localStorage.setItem('nt_server', url);
+      LS.set('nt_server_hint', url);
+      location.reload();
+    } catch (e) {
+      st.textContent = 'Không nối được — kiểm tra server nhà đang chạy và cùng Wi-Fi';
+      st.style.color = 'var(--destructive)';
+    }
+  };
+}
+
 /* ---------- Khởi động ---------- */
 (async () => {
+  initServerPanel();
   try { stories = await (await fetch(LIB + 'index.json')).json(); } catch { stories = []; }
   renderLib();
   const last = LS.get('nt_last', null), items = allItems();
