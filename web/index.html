@@ -314,7 +314,9 @@ document.addEventListener("keydown", (e) => {
 const $ = s => document.querySelector(s);
 const isRemote = !location.hostname.match(/^(localhost|127\.|192\.168\.|10\.|0\.0\.0\.0)/);
 const savedServer = localStorage.getItem('nt_server') || '';
+const useDrive = isRemote && !savedServer;
 const LIB = savedServer ? savedServer.replace(/\/$/, '') + '/output/library/' : '../output/library/';
+let driveData = null;
 const LS = {
   get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
   set(k, v) { localStorage.setItem(k, JSON.stringify(v)); }
@@ -331,8 +333,9 @@ function audioEngine(story) {
   const a = $('#audio'), base = LIB + story.id + '/', parts = story.segments, starts = [];
   let total = 0, idx = -1;
   parts.forEach(p => { starts.push(total); total += p.duration; });
+  function srcFor(i) { return parts[i].drive_url || (base + parts[i].file); }
   function load(i, at, play) {
-    idx = i; a.src = base + parts[i].file;
+    idx = i; a.src = srcFor(i);
     a.onloadedmetadata = () => {
       a.onloadedmetadata = null;
       a.playbackRate = rate; if (at > 0) a.currentTime = at; if (play) a.play().catch(() => {});
@@ -464,9 +467,16 @@ async function open(id) {
   };
   try {
     if (it.kind === 'story') {
-      const r = await fetch(LIB + id + '/story.json');
-      if (!r.ok) throw new Error('Không đọc được truyện (' + r.status + ')');
-      const story = await r.json();
+      let story;
+      if (useDrive && driveData) {
+        const ds = driveData.stories.find(s => s.id === id);
+        if (!ds) throw new Error('Truyện không có trên Drive');
+        story = ds.story_data;
+      } else {
+        const r = await fetch(LIB + id + '/story.json');
+        if (!r.ok) throw new Error('Không đọc được truyện (' + r.status + ')');
+        story = await r.json();
+      }
       if (!alive()) return;
       if (!story.segments?.length) throw new Error('Truyện chưa có audio');
       ready(audioEngine(story));
@@ -637,7 +647,14 @@ function initServerPanel() {
 /* ---------- Khởi động ---------- */
 (async () => {
   initServerPanel();
-  try { stories = await (await fetch(LIB + 'index.json')).json(); } catch { stories = []; }
+  if (useDrive) {
+    try {
+      driveData = await (await fetch('drive_index.json')).json();
+      stories = driveData.stories.map(s => ({ id: s.id, title: s.title, kind: 'story' }));
+    } catch { stories = []; }
+  } else {
+    try { stories = await (await fetch(LIB + 'index.json')).json(); } catch { stories = []; }
+  }
   renderLib();
   const last = LS.get('nt_last', null), items = allItems();
   if (items.length) open(items.some(x => x.id === last) ? last : items[0].id);
