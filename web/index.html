@@ -422,7 +422,7 @@ function renderLib() {
   $('#lib').innerHTML = allItems().map(it => `
     <div class="lib-item ${cur?.id === it.id ? 'on' : ''}" data-id="${esc(it.id)}">
       <button type="button" class="t" title="${esc(it.title)}">${esc(it.title)}</button>
-      <span class="badge" data-variant="outline">${it.kind === 'yt' ? 'YouTube' : fmt(it.duration)}</span>
+      <span class="badge" data-variant="outline">${it.kind === 'yt' ? 'YouTube' : it.duration ? fmt(it.duration) : it.segments + ' chương'}</span>
       ${it.kind === 'yt' ? '<button type="button" class="btn" data-variant="ghost" data-size="icon-xs" data-del title="Xoá khỏi thư viện" aria-label="Xoá khỏi thư viện"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>' : ''}
     </div>`).join('') || '<div class="muted p-2">Chưa có nội dung</div>';
 }
